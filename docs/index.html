@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hybrid Network with Static and Dynamic Routing · interactive demo</title>
+<meta name="description" content="An interactive walk-through of a Cisco Packet Tracer project: 10 routers, static routes on the edge, RIP v2 in the core, and the administrative-distance test.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%236C4CF0'/%3E%3Cpath d='M9 16h14M16 9v14' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+@font-face { font-family: "Space Grotesk"; src: url(fonts/space-grotesk-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Space Grotesk"; src: url(fonts/space-grotesk-latin-500-normal.woff2) format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Space Grotesk"; src: url(fonts/space-grotesk-latin-700-normal.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url(fonts/ibm-plex-mono-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url(fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2"); font-weight: 500; font-display: swap; }
+
+:root {
+  --bg: #F3F5FA;
+  --ink: #141A2E;
+  --ink-2: #4B5470;
+  --line: #DCE1EC;
+  --card: #FFFFFF;
+  --rip: #6C4CF0;
+  --static: #E8920C;
+  --serial: #EF4B5A;
+  --copper: #8C93A8;
+  --ok: #14A36B;
+  --sans: "Space Grotesk", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); color: var(--ink); }
+body { margin: 0; font: 400 15px/1.5 var(--sans); }
+button, select { font: inherit; color: inherit; }
+
+.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 32px; padding: 22px clamp(14px, 3vw, 34px) 10px; }
+.top h1 { font-size: clamp(22px, 2.6vw, 32px); line-height: 1.1; margin: 0; letter-spacing: -.015em; }
+.top p { margin: 6px 0 0; color: var(--ink-2); max-width: 62ch; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.dot { width: 13px; height: 13px; border-radius: 50%; border: 3px solid; background: #fff; }
+.dot.rip { border-color: var(--rip); } .dot.static { border-color: var(--static); }
+.bar { width: 22px; height: 3px; border-radius: 2px; }
+.bar.serial { background: var(--serial); } .bar.copper { background: var(--copper); height: 2px; }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; padding: 8px clamp(14px, 3vw, 34px) 28px; align-items: start; }
+.stage { background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+svg#net { display: block; width: 100%; height: auto; }
+
+/* topology */
+.zone rect.bg { stroke: none; }
+.zone text.net { font: 500 15px var(--mono); fill: var(--ink); }
+.zone text.gw { font: 400 13px var(--mono); fill: var(--ink-2); }
+.dev text { font: 500 14px var(--sans); fill: var(--ink); }
+.dev text.ip { font: 400 13px var(--mono); fill: var(--ink-2); }
+.dev { cursor: pointer; }
+.dev .hit { fill: transparent; }
+.dev:hover .shape, .dev.pick .shape { stroke: var(--ink); stroke-width: 2; }
+.dev.src .ring, .dev.dst .ring { opacity: 1; }
+.dev .ring { opacity: 0; fill: none; stroke-width: 2.5; stroke-dasharray: 4 3; }
+.dev.src .ring { stroke: var(--ok); } .dev.dst .ring { stroke: var(--serial); }
+.wire { stroke: var(--copper); stroke-width: 1.4; }
+.serial { stroke: var(--serial); stroke-width: 3.2; stroke-linecap: round; }
+.serial.hot { stroke-width: 5; }
+.wire.hot { stroke: var(--ink); stroke-width: 2.4; }
+.lip { font: 500 12.5px var(--mono); fill: #B0303C; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.router { cursor: pointer; }
+.router circle.body { fill: #fff; stroke-width: 5; }
+.router.rip circle.body { stroke: var(--rip); }
+.router.static circle.body { stroke: var(--static); }
+.router text { font: 700 17px var(--sans); text-anchor: middle; dominant-baseline: central; fill: var(--ink); pointer-events: none; }
+.router.sel circle.body { fill: #FFF6E3; }
+.router.rip.sel circle.body { fill: #EFEAFF; }
+.router .pulse { fill: none; stroke-width: 3; opacity: 0; }
+.router.flash .pulse { animation: pulse .7s ease-out; }
+@keyframes pulse { from { opacity: .9; r: 26; } to { opacity: 0; r: 48; } }
+.switch rect { fill: #2F3B57; }
+.switch path { stroke: #fff; stroke-width: 1.6; fill: none; }
+.envelope { pointer-events: none; }
+.svg-note { font: 400 16px var(--sans); fill: var(--ink-2); }
+.svg-title { font: 700 24px var(--sans); fill: var(--ink); }
+
+/* panel */
+.panel { display: grid; gap: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 16px 18px; }
+.card h2 { font-size: 16px; margin: 0 0 10px; }
+.card p.help { margin: 0 0 12px; color: var(--ink-2); font-size: 13.5px; }
+.row { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 13px; color: var(--ink-2); }
+select { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: #fff; }
+.btn { border: 0; border-radius: 10px; padding: 9px 14px; font-weight: 700; cursor: pointer; background: var(--ink); color: #fff; }
+.btn:hover { background: #262F4C; }
+.btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); font-weight: 500; }
+.btn.ghost:hover { background: var(--bg); }
+.btn:disabled { opacity: .5; cursor: default; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 4px 10px; font-size: 12.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.chip:hover { border-color: var(--ink-2); }
+.chip i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.chips-label { font-size: 12.5px; color: var(--ink-2); margin: 12px 0 6px; }
+
+.routers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 10px; }
+.rbtn { border: 2px solid; border-radius: 10px; padding: 4px 0; background: #fff; cursor: pointer; font-weight: 700; }
+.rbtn.rip { border-color: var(--rip); } .rbtn.static { border-color: var(--static); }
+.rbtn.sel.rip { background: var(--rip); color: #fff; } .rbtn.sel.static { background: var(--static); color: #fff; }
+.rt { width: 100%; border-collapse: collapse; font: 400 12px/1.35 var(--mono); }
+.rt td { padding: 4px 4px; border-top: 1px solid var(--line); vertical-align: top; }
+.rt td.code { font-weight: 500; width: 22px; }
+.rt tr.S td.code { color: var(--static); } .rt tr.R td.code { color: var(--rip); } .rt tr.C td.code { color: var(--ok); }
+.rt tr.backup td { color: #A2A9BC; }
+.rt tr.backup td.code { color: #C5C9D6; }
+.rt tr.hit td { background: #FFF8D6; }
+.rt-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; font-size: 13px; }
+.rt-head b { font-size: 15px; }
+.codes { font: 400 11.5px var(--mono); color: var(--ink-2); margin-top: 8px; }
+.rt-wrap { max-height: 440px; overflow: auto; }
+
+.toggle { display: flex; align-items: center; gap: 12px; cursor: pointer; user-select: none; }
+.toggle input { position: absolute; opacity: 0; }
+.toggle .track { width: 46px; height: 26px; border-radius: 13px; background: #C9CEDB; position: relative; transition: background .15s; flex: none; }
+.toggle .track::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.toggle input:checked + .track { background: var(--static); }
+.toggle input:checked + .track::after { transform: translateX(20px); }
+.toggle input:focus-visible + .track { outline: 2px solid var(--ink); outline-offset: 2px; }
+.ad { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 0; }
+.ad div { border-radius: 12px; padding: 10px; font-size: 12.5px; color: var(--ink-2); }
+.ad div b { display: block; font: 700 24px var(--sans); color: var(--ink); }
+.ad .s { background: #FFF1DA; } .ad .r { background: #EEE9FF; }
+
+/* log */
+.log { margin: 0 clamp(14px, 3vw, 34px) 26px; }
+.log .card { padding: 14px 16px; }
+.hops { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.hops li { border: 1px solid var(--line); border-radius: 12px; padding: 7px 10px; font: 400 12px/1.35 var(--mono); background: #fff; opacity: 0; transform: translateY(4px); transition: opacity .2s, transform .2s; }
+.hops li.on { opacity: 1; transform: none; }
+.hops li b { font-family: var(--sans); font-size: 13px; display: block; }
+.hops li .S { color: var(--static); font-weight: 500; } .hops li .R { color: var(--rip); font-weight: 500; } .hops li .C { color: var(--ok); font-weight: 500; }
+.hops li.done { border-color: var(--ok); background: #EAF8F1; }
+.empty { color: var(--ink-2); font-size: 13.5px; }
+
+/* browser */
+.browser { margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: none; }
+.browser.show { display: block; }
+.browser .bar2 { display: flex; gap: 8px; align-items: center; background: #F0F2F8; padding: 7px 10px; font: 400 12px var(--mono); }
+.browser .bar2 span { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; flex: 1; }
+.browser .page { padding: 12px 14px; font-family: "Times New Roman", serif; font-size: 14px; }
+.browser .page h3 { color: #1F3FD0; font-weight: 400; margin: 0 0 8px; text-align: center; font-size: 17px; border-bottom: 1px solid #ccc; padding-bottom: 6px; }
+.browser .page a { color: #1F3FD0; display: block; }
+
+.foot { padding: 0 clamp(14px, 3vw, 34px) 30px; color: var(--ink-2); font-size: 13px; }
+.foot a { color: var(--ink); font-weight: 500; }
+
+@media (max-width: 1080px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .panel { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { .router.flash .pulse { animation: none; } .hops li { transition: none; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Hybrid network: static routes at the edge, RIP in the core</h1>
+    <p>Project 08 from my Computer Networks Lab, rebuilt as an interactive diagram. Send a packet and watch which route each router uses, then switch the static routes off to see the administrative-distance test.</p>
+  </div>
+  <div class="legend" aria-label="Legend">
+    <span><i class="dot rip"></i>RIP v2 router</span>
+    <span><i class="dot static"></i>static router</span>
+    <span><i class="bar serial"></i>serial link</span>
+    <span><i class="bar copper"></i>Ethernet</span>
+  </div>
+</header>
+
+<div class="layout">
+  <section class="stage" aria-label="Network topology">
+    <svg id="net" viewBox="0 100 1720 770" role="img" aria-label="Topology of 10 routers and 11 LANs"></svg>
+  </section>
+
+  <aside class="panel">
+    <div class="card">
+      <h2>Send a packet</h2>
+      <p class="help">Pick two devices here or click them on the diagram.</p>
+      <label class="row">From <select id="src"></select></label>
+      <label class="row">To <select id="dst"></select></label>
+      <div class="actions">
+        <button class="btn" id="send">Send ping</button>
+        <button class="btn ghost" id="web">Open the web page from PC8</button>
+      </div>
+      <p class="chips-label">The four tests from the project:</p>
+      <div class="chips" id="presets"></div>
+      <div class="browser" id="browser">
+        <div class="bar2">PC8 <span>http://110.0.0.10</span></div>
+        <div class="page">
+          <h3>Cisco Packet Tracer · written by Ahmed</h3>
+          <p>Welcome to Cisco Packet Tracer. Opening doors to new opportunities. Mind Wide Open.</p>
+          <a>A small page</a><a>Copyrights</a><a>Image page</a><a>Image</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Administrative distance test</h2>
+      <label class="toggle"><input type="checkbox" id="statics" checked><span class="track"></span><span>Static routes on R3, R8, R9 and R10</span></label>
+      <div class="ad">
+        <div class="s"><b>AD 1</b>static route</div>
+        <div class="r"><b>AD 120</b>RIP route</div>
+      </div>
+      <p class="help" id="adtext" style="margin:10px 0 0"></p>
+    </div>
+
+    <div class="card">
+      <h2>Routing table</h2>
+      <div class="routers" id="routerBtns"></div>
+      <div class="rt-head"><b id="rtName">R3</b><span id="rtRole"></span></div>
+      <div class="rt-wrap"><table class="rt" id="rt"></table></div>
+      <p class="codes">C connected · S static · R RIP · grey = learned but not used</p>
+    </div>
+  </aside>
+</div>
+
+<section class="log" aria-live="polite">
+  <div class="card">
+    <h2 style="font-size:16px;margin:0 0 10px">Hop by hop</h2>
+    <ul class="hops" id="hops"><li class="on empty" style="border:0;padding:0;font-family:var(--sans)">Send a packet to see the route every router chooses.</li></ul>
+  </div>
+</section>
+
+<p class="foot">Built from the design in my project report: router roles, addresses and the four test pings are the ones in the Packet Tracer file. Routing tables use the default classful masks (/8, /24), and the routes are worked out from the topology, so this is a model of the network rather than an export of the .pkt file. <a href="https://github.com/shafinahmedbd967-art/Hybrid-Routing-Packet-Tracer">Project on GitHub</a></p>
+
+<script>
+'use strict';
+/* ================================================================ the network
+ * Addresses are read from the Packet Tracer topology screenshot. */
+const ROUTERS = {
+  R1:  { x: 622,  y: 490, proto: 'rip' },
+  R2:  { x: 377,  y: 510, proto: 'rip' },
+  R3:  { x: 150,  y: 540, proto: 'static' },
+  R4:  { x: 867,  y: 510, proto: 'rip' },
+  R5:  { x: 1112, y: 510, proto: 'rip' },
+  R6:  { x: 1357, y: 510, proto: 'rip' },
+  R7:  { x: 1602, y: 510, proto: 'rip' },
+  R8:  { x: 377,  y: 410, proto: 'static' },
+  R9:  { x: 132,  y: 410, proto: 'static' },
+  R10: { x: 867,  y: 400, proto: 'static' },
+};
+/* serial links: [router A, its IP, router B, its IP] */
+const LINKS = [
+  ['R9', '17.0.0.1', 'R3', '17.0.0.2'],
+  ['R3', '11.0.0.1', 'R2', '11.0.0.2'],
+  ['R8', '16.0.0.2', 'R2', '16.0.0.1'],
+  ['R2', '10.0.0.1', 'R1', '10.0.0.2'],
+  ['R1', '18.0.0.1', 'R10', '18.0.0.2'],
+  ['R1', '12.0.0.1', 'R4', '12.0.0.2'],
+  ['R4', '13.0.0.1', 'R5', '13.0.0.2'],
+  ['R5', '14.0.0.1', 'R6', '14.0.0.2'],
+  ['R6', '15.0.0.1', 'R7', '15.0.0.2'],
+];
+const COL = [20, 265, 510, 755, 1000, 1245, 1490];      // zone columns, 225 wide
+const LANS = [
+  { router: 'R9',  net: '109.0.0.0', gw: '109.0.0.1', col: 0, top: true,  color: '#C9F5EF', devs: [['PC0', 'pc', '109.0.0.10'], ['PC1', 'pc', '109.0.0.11'], ['Laptop0', 'laptop', '109.0.0.12']] },
+  { router: 'R8',  net: '108.0.0.0', gw: '108.0.0.1', col: 1, top: true,  color: '#CDE7FF', devs: [['PC4', 'pc', '108.0.0.10'], ['PC5', 'pc', '108.0.0.11'], ['Laptop2', 'laptop', '108.0.0.12']] },
+  { router: 'R1',  net: '101.0.0.0', gw: '101.0.0.1', col: 2, top: true,  color: '#FFF3B8', devs: [['PC8', 'pc', '101.0.0.10'], ['PC9', 'pc', '101.0.0.11'], ['Laptop4', 'laptop', '101.0.0.12']] },
+  { router: 'R10', net: '192.168.100.0', gw: '192.168.100.1', col: 3, top: true, color: '#FFD3E6', devs: [['PC12', 'pc', '192.168.100.10'], ['PC13', 'pc', '192.168.100.11'], ['Laptop6', 'laptop', '192.168.100.12']] },
+  { router: 'R3',  net: '103.0.0.0', gw: '103.0.0.1', col: 0, top: false, color: '#E3F7B5', devs: [['PC2', 'pc', '103.0.0.10'], ['PC3', 'pc', '103.0.0.11'], ['Laptop1', 'laptop', '103.0.0.12']] },
+  { router: 'R2',  net: '102.0.0.0', gw: '102.0.0.1', col: 1, top: false, color: '#C8F0DF', devs: [['PC6', 'pc', '102.0.0.10'], ['PC7', 'pc', '102.0.0.11'], ['Laptop3', 'laptop', '102.0.0.12']] },
+  { router: 'R1',  net: '110.0.0.0', gw: '110.0.0.1', col: 2, top: false, color: '#DCDDFF', devs: [['Server1', 'server', '110.0.0.10'], ['Server2', 'server', '110.0.0.11'], ['Server3', 'server', '110.0.0.12']] },
+  { router: 'R4',  net: '104.0.0.0', gw: '104.0.0.1', col: 3, top: false, color: '#FFDCC2', devs: [['PC14', 'pc', '104.0.0.10'], ['PC15', 'pc', '104.0.0.11'], ['Laptop7', 'laptop', '104.0.0.12']] },
+  { router: 'R5',  net: '105.0.0.0', gw: '105.0.0.1', col: 4, top: false, color: '#CBF1FB', devs: [['PC16', 'pc', '105.0.0.10'], ['PC17', 'pc', '105.0.0.11'], ['Laptop8', 'laptop', '105.0.0.12'], ['PC25', 'pc', '105.0.0.13']] },
+  { router: 'R6',  net: '106.0.0.0', gw: '106.0.0.1', col: 5, top: false, color: '#C9F5CF', devs: [['PC19', 'pc', '106.0.0.10'], ['PC18', 'pc', '106.0.0.11'], ['Laptop9', 'laptop', '106.0.0.12']] },
+  { router: 'R7',  net: '107.0.0.0', gw: '107.0.0.1', col: 6, top: false, color: '#F7D6FA', devs: [['PC21', 'pc', '107.0.0.10'], ['PC20', 'pc', '107.0.0.11'], ['Laptop10', 'laptop', '107.0.0.12']] },
+];
+const PRESETS = [
+  ['PC2', 'Laptop10', '#2FD36B'], ['PC6', 'PC12', '#7B3FF2'], ['PC8', 'Server1', '#F5D547'], ['R2', 'R7', '#B07A2C'],
+];
+/* routers that carry static routes for every remote network (they hear RIP as well) */
+const STATIC_ROUTERS = ['R3', 'R8', 'R9', 'R10'];
+
+/* ================================================================ geometry */
+const W = 225, ZTOP = 118, ZBOT = 625, ZH = 230;
+LANS.forEach((l) => {
+  l.x = COL[l.col]; l.y = l.top ? ZTOP : ZBOT; l.w = W; l.h = ZH;
+  l.sw = { x: l.x + W / 2, y: l.top ? l.y + ZH - 46 : l.y + 46 };
+  const n = l.devs.length, step = W / n;
+  l.devices = l.devs.map(([name, type, ip], i) => ({
+    name, type, ip, lan: l,
+    x: l.x + step * (i + 0.5),
+    y: l.top ? l.y + 84 : l.y + ZH - 104,
+  }));
+});
+const DEVICES = Object.fromEntries(LANS.flatMap((l) => l.devices).map((d) => [d.name, d]));
+
+/* ================================================================ routing model */
+const prefix = (net) => (net.startsWith('192.168.') ? '/24' : '/8');
+const NETS = [];      // every network: { net, routers: [...], kind }
+LANS.forEach((l) => NETS.push({ net: l.net, routers: [l.router], kind: 'lan', ifc: l.router === 'R1' && l.net === '110.0.0.0' ? 'Fa0/1' : 'Fa0/0' }));
+LINKS.forEach(([a, ia, b, ib]) => NETS.push({ net: ia.replace(/\.\d+$/, '.0').replace(/^(\d+)\.\d+\.\d+\.0$/, '$1.0.0.0'), routers: [a, b], kind: 'serial', ips: { [a]: ia, [b]: ib } }));
+
+const NEIGH = {};
+Object.keys(ROUTERS).forEach((r) => { NEIGH[r] = []; });
+LINKS.forEach(([a, ia, b, ib]) => { NEIGH[a].push({ r: b, ip: ib }); NEIGH[b].push({ r: a, ip: ia }); });
+
+/* breadth-first search: hop counts and first hop from router `from` (RIP's view) */
+function bfs(from) {
+  const dist = { [from]: 0 }, first = { [from]: null }, q = [from];
+  while (q.length) {
+    const r = q.shift();
+    for (const n of NEIGH[r]) {
+      if (dist[n.r] !== undefined) continue;
+      dist[n.r] = dist[r] + 1;
+      first[n.r] = r === from ? n : first[r];
+      q.push(n.r);
+    }
+  }
+  return { dist, first };
+}
+const BFS = Object.fromEntries(Object.keys(ROUTERS).map((r) => [r, bfs(r)]));
+
+/* the routing table of a router: every network, with installed and backup routes */
+function table(r, staticsOn) {
+  const rows = [];
+  for (const n of NETS) {
+    if (n.routers.includes(r)) {
+      rows.push({ code: 'C', net: n.net, text: n.kind === 'lan' ? `is directly connected, ${n.ifc}` : `is directly connected, serial`, used: true });
+      continue;
+    }
+    /* RIP: metric = hops to the nearest router attached to that network, +1 */
+    let best = null;
+    for (const owner of n.routers) {
+      const d = BFS[r].dist[owner];
+      if (best === null || d < best.d) best = { d, owner };
+    }
+    const hop = BFS[r].first[best.owner];
+    const rip = { code: 'R', net: n.net, ad: 120, metric: best.d, via: hop.ip, next: hop.r };
+    if (staticsOn && STATIC_ROUTERS.includes(r)) {
+      rows.push({ code: 'S', net: n.net, ad: 1, metric: 0, via: hop.ip, next: hop.r, used: true });
+      rows.push({ ...rip, used: false });
+    } else {
+      rows.push({ ...rip, used: true });
+    }
+  }
+  return rows;
+}
+
+const netOf = (ip) => {
+  if (ip.startsWith('192.168.100.')) return '192.168.100.0';
+  return ip.split('.')[0] + '.0.0.0';
+};
+
+/* the path a packet takes, and which route each router used */
+function route(srcName, dstName, staticsOn) {
+  const src = DEVICES[srcName] || null, dst = DEVICES[dstName] || null;
+  let at = src ? src.lan.router : srcName;
+  const target = dst ? dst.lan.router : dstName;
+  const dstNet = dst ? dst.lan.net : null;
+  const hops = [];
+  if (src && dst && src.lan === dst.lan) return { src, dst, hops, local: true };
+  let guard = 0;
+  while (guard++ < 20) {
+    if (at === target) {
+      hops.push({ router: at, code: dst ? 'C' : 'C', note: dst ? `${dstNet}${prefix(dstNet)} directly connected` : 'destination reached' });
+      break;
+    }
+    /* destination network for a router-to-router ping: one of the target's networks */
+    const net = dstNet || NETS.find((n) => n.routers.includes(target) && n.kind === 'serial' && !n.routers.includes(at)).net;
+    const row = table(at, staticsOn).find((x) => x.net === net && x.used);
+    hops.push({ router: at, code: row.code, note: `${net}${prefix(net)} [${row.ad}/${row.metric}] via ${row.via}` });
+    at = row.next;
+  }
+  return { src, dst, hops };
+}
+
+/* ================================================================ drawing */
+const svg = document.getElementById('net');
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  (parent || svg).appendChild(e);
+  return e;
+}
+const gWires = el('g', {}), gSerial = el('g', {}), gNodes = el('g', {}), gFx = el('g', {});
+svg.insertBefore(el('g', { id: 'zones' }), gWires);
+const gZones = svg.querySelector('#zones');
+
+const iconPaths = {
+  pc: (g) => { el('rect', { x: -15, y: -16, width: 30, height: 21, rx: 3, class: 'shape', fill: '#fff', stroke: '#2F3B57', 'stroke-width': 1.6 }, g); el('rect', { x: -5, y: 6, width: 10, height: 4, fill: '#2F3B57' }, g); el('rect', { x: -10, y: 10, width: 20, height: 3, rx: 1.5, fill: '#2F3B57' }, g); },
+  laptop: (g) => { el('rect', { x: -13, y: -15, width: 26, height: 17, rx: 2.5, class: 'shape', fill: '#fff', stroke: '#2F3B57', 'stroke-width': 1.6 }, g); el('path', { d: 'M-18 4h36l-3 7h-30z', fill: '#2F3B57' }, g); },
+  server: (g) => { el('rect', { x: -11, y: -19, width: 22, height: 32, rx: 3, class: 'shape', fill: '#fff', stroke: '#2F3B57', 'stroke-width': 1.6 }, g); [-12, -5, 2].forEach((y) => el('rect', { x: -7, y, width: 14, height: 3, rx: 1.5, fill: '#2F3B57' }, g)); },
+};
+
+function draw() {
+  /* LAN zones, switches, devices */
+  LANS.forEach((l) => {
+    const g = el('g', { class: 'zone' }, gZones);
+    el('rect', { class: 'bg', x: l.x, y: l.y, width: l.w, height: l.h, rx: 18, fill: l.color }, g);
+    el('text', { class: 'net', x: l.x + 14, y: l.top ? l.y + 26 : l.y + l.h - 30 }, g).textContent = `${l.net}${prefix(l.net)}`;
+    el('text', { class: 'gw', x: l.x + 14, y: l.top ? l.y + 44 : l.y + l.h - 12 }, g).textContent = `gateway ${l.gw}`;
+    const r = ROUTERS[l.router];
+    el('line', { class: 'wire', x1: r.x, y1: r.y, x2: l.sw.x, y2: l.sw.y, 'data-wire': `${l.router}-${l.net}` }, gWires);
+    const sw = el('g', { class: 'switch', transform: `translate(${l.sw.x},${l.sw.y})` }, gNodes);
+    el('rect', { x: -19, y: -9, width: 38, height: 18, rx: 4 }, sw);
+    el('path', { d: 'M-11 -3h20l-4 -3M11 3h-20l4 3' }, sw);
+    l.devices.forEach((d) => {
+      el('line', { class: 'wire', x1: l.sw.x, y1: l.sw.y, x2: d.x, y2: d.y, 'data-wire': `sw-${d.name}` }, gWires);
+      const g2 = el('g', { class: 'dev', transform: `translate(${d.x},${d.y})`, 'data-dev': d.name, tabindex: 0, role: 'button', 'aria-label': `${d.name} ${d.ip}` }, gNodes);
+      el('circle', { class: 'ring', r: 26 }, g2);
+      el('rect', { class: 'hit', x: -28, y: -24, width: 56, height: 68 }, g2);
+      iconPaths[d.type](g2);
+      el('text', { x: 0, y: 31, 'text-anchor': 'middle' }, g2).textContent = d.name;
+      el('text', { class: 'ip', x: 0, y: 46, 'text-anchor': 'middle' }, g2).textContent = '.' + d.ip.split('.').pop();
+      d.g = g2;
+    });
+  });
+
+  /* serial links with their interface addresses */
+  LINKS.forEach(([a, ia, b, ib]) => {
+    const A = ROUTERS[a], B = ROUTERS[b];
+    el('line', { class: 'serial', x1: A.x, y1: A.y, x2: B.x, y2: B.y, 'data-link': `${a}-${b}` }, gSerial);
+    const lab = (P, Q, ip) => {
+      const t = 0.3, x = P.x + (Q.x - P.x) * t, y = P.y + (Q.y - P.y) * t;
+      const dy = Math.abs(Q.y - P.y) > Math.abs(Q.x - P.x) ? 0 : -9;
+      const dx = Math.abs(Q.y - P.y) > Math.abs(Q.x - P.x) ? 8 : 0;
+      el('text', { class: 'lip', x: x + dx, y: y + dy, 'text-anchor': dx ? 'start' : 'middle' }, gSerial).textContent = ip;
+    };
+    lab(A, B, ia); lab(B, A, ib);
+  });
+
+  /* routers */
+  Object.entries(ROUTERS).forEach(([name, r]) => {
+    const g = el('g', { class: `router ${r.proto}`, transform: `translate(${r.x},${r.y})`, 'data-router': name, tabindex: 0, role: 'button', 'aria-label': `${name}, ${r.proto === 'rip' ? 'RIP' : 'static'} router: show routing table` }, gNodes);
+    el('circle', { class: 'pulse', r: 26, stroke: r.proto === 'rip' ? 'var(--rip)' : 'var(--static)' }, g);
+    el('circle', { class: 'body', r: 25 }, g);
+    el('text', {}, g).textContent = name;
+    r.g = g;
+  });
+
+  /* the empty top-right corner: a short summary */
+  const s = el('g', { transform: 'translate(1010,150)' });
+  el('text', { class: 'svg-title', x: 0, y: 0 }, s).textContent = 'Project 08 · Hybrid routing';
+  [['10 routers', '6 run RIP v2, 4 use static routes'], ['11 LANs', '34 PCs, laptops and servers'], ['9 serial links', 'one /8 network each'], ['Web, database, FTP', 'servers on R1 (110.0.0.0)']]
+    .forEach(([a, b], i) => {
+      el('text', { class: 'svg-title', x: 0, y: 52 + i * 56, style: 'font-size:19px' }, s).textContent = a;
+      el('text', { class: 'svg-note', x: 0, y: 75 + i * 56 }, s).textContent = b;
+    });
+}
+
+/* ================================================================ panel */
+const $ = (id) => document.getElementById(id);
+const state = { statics: true, router: 'R3', src: 'PC2', dst: 'Laptop10', busy: false, pickNext: 'src', hit: null };
+
+function fillSelects() {
+  const opts = [];
+  LANS.forEach((l) => {
+    opts.push(`<optgroup label="${l.router} · ${l.net}">${l.devices.map((d) => `<option value="${d.name}">${d.name}  ${d.ip}</option>`).join('')}</optgroup>`);
+  });
+  opts.push(`<optgroup label="Routers">${Object.keys(ROUTERS).map((r) => `<option value="${r}">${r}</option>`).join('')}</optgroup>`);
+  $('src').innerHTML = opts.join('');
+  $('dst').innerHTML = opts.join('');
+  $('src').value = state.src; $('dst').value = state.dst;
+  $('presets').innerHTML = PRESETS.map(([a, b, c], i) => `<button class="chip" data-preset="${i}"><i style="background:${c}"></i>${a} → ${b}</button>`).join('');
+  $('routerBtns').innerHTML = Object.keys(ROUTERS).sort((a, b) => +a.slice(1) - +b.slice(1))
+    .map((r) => `<button class="rbtn ${ROUTERS[r].proto}" data-r="${r}">${r}</button>`).join('');
+}
+
+function markEnds() {
+  Object.values(DEVICES).forEach((d) => d.g.classList.remove('src', 'dst'));
+  if (DEVICES[state.src]) DEVICES[state.src].g.classList.add('src');
+  if (DEVICES[state.dst]) DEVICES[state.dst].g.classList.add('dst');
+}
+
+function showTable() {
+  const r = state.router;
+  const rows = table(r, state.statics);
+  const order = { C: 0, S: 1, R: 2 };
+  rows.sort((a, b) => order[a.code] - order[b.code] || (a.used === b.used ? 0 : a.used ? -1 : 1));
+  $('rtName').textContent = r;
+  $('rtRole').textContent = ROUTERS[r].proto === 'rip' ? 'RIP v2 router' : (state.statics ? 'static routes in use' : 'static routes removed');
+  $('rt').innerHTML = rows.map((x) => {
+    const cls = [x.code, x.used ? '' : 'backup', state.hit && state.hit.router === r && state.hit.net === x.net && x.used ? 'hit' : ''].join(' ');
+    const detail = x.code === 'C' ? x.text : `[${x.ad}/${x.metric}] via ${x.via}`;
+    return `<tr class="${cls}"><td class="code">${x.code}</td><td>${x.net}${prefix(x.net)}</td><td>${detail}</td></tr>`;
+  }).join('');
+  document.querySelectorAll('.rbtn').forEach((b) => b.classList.toggle('sel', b.dataset.r === r));
+  Object.entries(ROUTERS).forEach(([n, x]) => x.g.classList.toggle('sel', n === r));
+}
+
+function adText() {
+  $('adtext').innerHTML = state.statics
+    ? 'Now: R3, R8, R9 and R10 hear RIP updates too, but their static routes (AD 1) win, so the RIP routes (AD 120) stay unused. Switch the static routes off and send a packet again.'
+    : 'Now: the static routes are gone, so the leaf routers fall back to the RIP routes they already learned. Packets still arrive, just using RIP.';
+}
+
+/* ================================================================ animation */
+function pathPoints(res) {
+  const pts = [];
+  const add = (x, y, router) => pts.push({ x, y, router });
+  if (res.local) return [{ x: res.src.x, y: res.src.y }, { x: res.src.lan.sw.x, y: res.src.lan.sw.y }, { x: res.dst.x, y: res.dst.y }];
+  if (res.src) { add(res.src.x, res.src.y); add(res.src.lan.sw.x, res.src.lan.sw.y); }
+  res.hops.forEach((h) => add(ROUTERS[h.router].x, ROUTERS[h.router].y, h.router));
+  if (res.dst) { add(res.dst.lan.sw.x, res.dst.lan.sw.y); add(res.dst.x, res.dst.y); }
+  return pts;
+}
+
+function highlight(res, on) {
+  svg.querySelectorAll('.hot').forEach((e) => e.classList.remove('hot'));
+  if (!on) return;
+  const r = res.hops.map((h) => h.router);
+  for (let i = 0; i < r.length - 1; i++) {
+    const e = svg.querySelector(`[data-link="${r[i]}-${r[i + 1]}"]`) || svg.querySelector(`[data-link="${r[i + 1]}-${r[i]}"]`);
+    if (e) e.classList.add('hot');
+  }
+  [res.src, res.dst].forEach((d) => {
+    if (!d) return;
+    svg.querySelector(`[data-wire="sw-${d.name}"]`).classList.add('hot');
+    if (!res.local) svg.querySelector(`[data-wire="${d.lan.router}-${d.lan.net}"]`).classList.add('hot');
+  });
+}
+
+const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function send(srcName, dstName, color, kind) {
+  if (state.busy || srcName === dstName) return;
+  state.busy = true;
+  $('send').disabled = $('web').disabled = true;
+  $('browser').classList.remove('show');
+  const res = route(srcName, dstName, state.statics);
+  const pts = pathPoints(res);
+  highlight(res, true);
+
+  /* the hop list */
+  const list = $('hops');
+  list.innerHTML = '';
+  const items = [];
+  const startLi = document.createElement('li');
+  startLi.innerHTML = `<b>${srcName}</b>${res.local ? res.src.ip + ' → same LAN, the switch delivers it' : res.src ? res.src.ip + ' → gateway ' + res.src.lan.gw : 'router'}`;
+  list.appendChild(startLi); items.push(startLi);
+  res.hops.forEach((h) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<b>${h.router}</b><span class="${h.code}">${h.code === 'C' ? 'C' : h.code === 'S' ? 'S static' : 'R RIP'}</span> ${h.note}`;
+    list.appendChild(li); items.push({ li, router: h.router, h });
+  });
+  const endLi = document.createElement('li');
+  endLi.className = 'done';
+  endLi.innerHTML = `<b>${dstName} ✓</b>${kind === 'http' ? 'web page delivered' : 'reply received'}${res.dst ? ' · ' + res.dst.ip : ''}`;
+  list.appendChild(endLi);
+
+  /* the envelope */
+  const env = el('g', { class: 'envelope' }, gFx);
+  el('rect', { x: -13, y: -9, width: 26, height: 18, rx: 3, fill: color, stroke: '#141A2E', 'stroke-width': 1.5 }, env);
+  el('path', { d: 'M-13 -9l13 10l13 -10', fill: 'none', stroke: '#141A2E', 'stroke-width': 1.5 }, env);
+
+  const SPEED = reduce ? 4000 : 0.55;   // px per ms
+  let seg = 0, t0 = null;
+  startLi.classList.add('on');
+  const hopItems = items.slice(1);
+
+  function arriveAt(p) {
+    if (!p.router) return;
+    const item = hopItems.find((x) => x.router === p.router && !x.li.classList.contains('on'));
+    if (item) {
+      item.li.classList.add('on');
+      const g = ROUTERS[p.router].g;
+      g.classList.remove('flash'); void g.getBBox(); g.classList.add('flash');
+      state.router = p.router;
+      const net = res.dst ? res.dst.lan.net : null;
+      state.hit = net ? { router: p.router, net } : null;
+      showTable();
+    }
+  }
+  arriveAt(pts[0]);
+
+  function frame(ts) {
+    if (t0 === null) t0 = ts;
+    const a = pts[seg], b = pts[seg + 1];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const k = Math.min(1, (ts - t0) * SPEED / Math.max(len, 1));
+    const x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k;
+    env.setAttribute('transform', `translate(${x},${y})`);
+    if (k >= 1) {
+      seg++; t0 = ts;
+      arriveAt(b);
+      if (b.router && !reduce) { t0 = ts + 260; }       // short stop at each router
+      if (seg >= pts.length - 1) {
+        endLi.classList.add('on');
+        setTimeout(() => { env.remove(); }, 500);
+        state.busy = false;
+        $('send').disabled = $('web').disabled = false;
+        if (kind === 'http') $('browser').classList.add('show');
+        return;
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ================================================================ events */
+function bind() {
+  $('send').addEventListener('click', () => send(state.src, state.dst, '#4FD1C5'));
+  $('web').addEventListener('click', () => { state.src = 'PC8'; state.dst = 'Server1'; $('src').value = 'PC8'; $('dst').value = 'Server1'; markEnds(); send('PC8', 'Server1', '#9AE6B4', 'http'); });
+  $('src').addEventListener('change', (e) => { state.src = e.target.value; markEnds(); });
+  $('dst').addEventListener('change', (e) => { state.dst = e.target.value; markEnds(); });
+  $('presets').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-preset]');
+    if (!b) return;
+    const [a, c, col] = PRESETS[+b.dataset.preset];
+    state.src = a; state.dst = c; $('src').value = a; $('dst').value = c; markEnds();
+    send(a, c, col);
+  });
+  $('routerBtns').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-r]');
+    if (b) { state.router = b.dataset.r; state.hit = null; showTable(); }
+  });
+  $('statics').addEventListener('change', (e) => {
+    state.statics = e.target.checked;
+    state.hit = null;
+    if (!STATIC_ROUTERS.includes(state.router)) state.router = 'R3';
+    adText(); showTable();
+  });
+  const pick = (target) => {
+    const r = target.closest('[data-router]');
+    if (r) { state.router = r.dataset.router; state.hit = null; showTable(); return; }
+    const d = target.closest('[data-dev]');
+    if (!d) return;
+    const name = d.dataset.dev;
+    if (state.pickNext === 'src') { state.src = name; $('src').value = name; state.pickNext = 'dst'; }
+    else { state.dst = name; $('dst').value = name; state.pickNext = 'src'; }
+    markEnds();
+  };
+  svg.addEventListener('click', (e) => pick(e.target));
+  svg.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(e.target); } });
+}
+
+draw();
+fillSelects();
+markEnds();
+adText();
+showTable();
+bind();
+</script>
+</body>
+</html>
