@@ -1,22 +1,54 @@
-# Hybrid Network with Static and Dynamic Routing
+<div align="center">
 
-A Cisco Packet Tracer network of **10 routers and 34 end devices** that uses two kinds of routing together: **static routes** on the edge routers and **RIP v2** in the core. The project also checks which route a router trusts when it has both, and why (administrative distance).
+# 🌐 Hybrid Network with Static and Dynamic Routing
 
-Project 08 for **CSE322 Computer Networks Lab** at Daffodil International University, Summer 2025.
+**10 routers · 11 LANs · 34 devices · static routes at the edge, RIP v2 in the core**
 
-**[Open the interactive demo →](https://shafinahmedbd967-art.github.io/Hybrid-Routing-Packet-Tracer/)**
+A Cisco Packet Tracer project that mixes two kinds of routing in one network,<br>
+then proves which route a router trusts when it has both.
 
-![A packet travelling from PC6 to PC12 in the interactive demo](images/packet-demo.gif)
+<br>
 
-| | |
+[![Live demo](https://img.shields.io/badge/▶_Live_demo-Open_in_browser-6C4CF0?style=for-the-badge)](https://shafinahmedbd967-art.github.io/Hybrid-Routing-Packet-Tracer/)
+[![Packet Tracer file](https://img.shields.io/badge/⬇_Packet_Tracer-Download_.pkt-E8920C?style=for-the-badge)](packet-tracer/Hybrid_Routing_Project08.pkt)
+[![Topology](https://img.shields.io/badge/🗺_Topology-See_the_network-EF4B5A?style=for-the-badge)](#the-network)
+
+![Status](https://img.shields.io/badge/status-completed-14A36B?style=flat-square)
+![All tests](https://img.shields.io/badge/tests-4%2F4_passed-14A36B?style=flat-square)
+![Demo](https://img.shields.io/badge/demo-live-6C4CF0?style=flat-square)
+![Cisco Packet Tracer](https://img.shields.io/badge/Cisco-Packet_Tracer-1BA0D7?style=flat-square&logo=cisco&logoColor=white)
+![RIP v2](https://img.shields.io/badge/routing-RIP_v2_%2B_static-E8920C?style=flat-square)
+![Course](https://img.shields.io/badge/CSE322-Computer_Networks_Lab-4B5470?style=flat-square)
+![Semester](https://img.shields.io/badge/Summer-2025-4B5470?style=flat-square)
+
+<br>
+
+<img src="images/packet-demo.gif" alt="A packet travelling from PC6 to PC12 in the interactive demo" width="100%">
+
+<sub>A ping from PC6 to PC12 in the live demo. Click any two devices there to send your own.</sub>
+
+</div>
+
+<br>
+
+### At a glance
+
+<table>
+<tr>
+<td align="center" width="25%"><h3>10</h3>Cisco 1841 routers<br><sub>6 RIP v2 · 4 static</sub></td>
+<td align="center" width="25%"><h3>11</h3>LANs<br><sub>each behind its own switch</sub></td>
+<td align="center" width="25%"><h3>34</h3>end devices<br><sub>PCs, laptops, servers</sub></td>
+<td align="center" width="25%"><h3>9</h3>serial links<br><sub>one network each</sub></td>
+</tr>
+</table>
+
+| What it shows | How |
 |---|---|
-| Routers | 10 Cisco 1841 routers. 6 run RIP v2, 4 use static routes |
-| LANs | 11 networks, each behind its own switch |
-| End devices | 34 PCs, laptops and servers |
-| Links between routers | 9 serial links |
-| Services | Web, database and FTP servers on R1 |
-| Tool | Cisco Packet Tracer |
-| Result | Every test ping and the web test succeeded |
+| 🔀 **Hybrid routing** | Static routes on edge routers R3, R8, R9, R10, RIP v2 between the core routers |
+| ⚖️ **Route preference** | When a router has both, the static route (AD 1) beats RIP (AD 120) |
+| 🔁 **Automatic fallback** | Remove the static routes and the same routers switch to RIP by themselves |
+| 🖥️ **Services** | Web, database and FTP servers on R1, with a web page opened from PC8 |
+| ✅ **Full connectivity** | Every test ping across the network succeeded |
 
 ---
 
